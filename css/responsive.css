@@ -1,4 +1,4 @@
-@media (max-width: 900px) {
+@media (width <= 900px) {
   .site-header { align-items:flex-start; flex-wrap:wrap; padding:12px 18px; }
   .brand { min-width:0; }
   .main-nav { order:3; width:100%; margin:0; overflow-x:auto; }
@@ -10,7 +10,7 @@
   .filter-bar { grid-template-columns:1fr 1fr; }
 }
 
-@media (max-width: 600px) {
+@media (width <= 600px) {
   main { padding:20px 14px 48px; }
   .site-header { position:static; }
   .brand small { display:none; }
