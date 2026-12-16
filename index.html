@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ServiceDesk Pro</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <header class="site-header">
+    <a class="brand" href="#home" data-view="home" aria-label="ServiceDesk Pro home">
+      <span class="brand-mark" aria-hidden="true">SD</span>
+      <span><strong>ServiceDesk Pro</strong><small>IT Support Ticket Management</small></span>
+    </a>
+    <nav class="main-nav" aria-label="Primary navigation">
+      <button type="button" data-view="home">Home</button>
+      <button type="button" data-view="catalogue">Service Catalogue</button>
+      <button type="button" data-view="create">Create Ticket</button>
+      <button type="button" data-view="tickets">My Tickets</button>
+      <button type="button" data-view="support">Support Information</button>
+    </nav>
+    <span class="version-badge">v1.0.0</span>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <section id="home-view" class="view" aria-labelledby="home-heading">
+      <div class="hero">
+        <div>
+          <p class="eyebrow">Employee support portal</p>
+          <h1 id="home-heading">Welcome to ServiceDesk Pro</h1>
+          <p class="hero-copy">Report IT issues, request assistance and track your support tickets in one place.</p>
+          <div class="hero-actions">
+            <button class="button primary" type="button" data-view="create">Create Ticket</button>
+            <button class="button secondary" type="button" data-view="tickets">View My Tickets</button>
+          </div>
+        </div>
+      </div>
+
+      <section aria-labelledby="stats-heading">
+        <div class="section-heading">
+          <div><p class="eyebrow">Browser-local data</p><h2 id="stats-heading">Ticket statistics</h2></div>
+        </div>
+        <div id="ticket-stats" class="stats-grid"></div>
+      </section>
+
+      <section aria-label="Popular service categories">
+        <div class="section-heading">
+          <div><p class="eyebrow">Popular support options</p><h2 id="catalogue-heading">Service catalogue</h2></div>
+          <button class="text-button" type="button" data-view="catalogue">View all categories</button>
+        </div>
+        <div id="home-catalogue" class="catalogue-grid"></div>
+      </section>
+
+      <section aria-labelledby="recent-heading">
+        <div class="section-heading"><h2 id="recent-heading">Recent tickets</h2></div>
+        <div id="recent-tickets" class="ticket-list"></div>
+      </section>
+
+      <section id="support-home" class="support-panel" aria-label="Home support information" aria-labelledby="support-heading">
+        <h2 id="support-heading">Support information</h2>
+        <p>For urgent workplace disruption, contact your authorised IT support team. This demo stores tickets only in this browser and is not a shared enterprise helpdesk.</p>
+      </section>
+    </section>
+
+    <section id="catalogue-view" class="view" aria-label="Service catalogue page" aria-labelledby="catalogue-page-heading" hidden>
+      <div class="section-heading">
+        <div><p class="eyebrow">Choose a category</p><h1 id="catalogue-page-heading">Service catalogue</h1></div>
+      </div>
+      <div id="catalogue-list" class="catalogue-grid"></div>
+    </section>
+
+    <section id="create-view" class="view" aria-labelledby="create-heading" hidden>
+      <div class="page-header">
+        <div><p class="eyebrow">Request support</p><h1 id="create-heading">Create a ticket</h1></div>
+        <button class="button secondary" type="button" data-view="tickets">My Tickets</button>
+      </div>
+      <form id="ticket-form" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label for="employee-id">Employee ID <span aria-hidden="true">*</span></label>
+            <input id="employee-id" name="employeeId" type="text" autocomplete="off" placeholder="e.g. EMP-1001" aria-describedby="employee-id-error">
+            <p id="employee-id-error" class="field-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="category">Category <span aria-hidden="true">*</span></label>
+            <select id="category" name="category" aria-describedby="category-error">
+              <option value="">Select a category</option>
+            </select>
+            <p id="category-error" class="field-error" role="alert"></p>
+          </div>
+          <div class="field full">
+            <label for="subject">Subject <span aria-hidden="true">*</span></label>
+            <input id="subject" name="subject" type="text" maxlength="120" aria-describedby="subject-error">
+            <p id="subject-error" class="field-error" role="alert"></p>
+          </div>
+          <div class="field full">
+            <label for="description">Description <span aria-hidden="true">*</span></label>
+            <textarea id="description" name="description" rows="5" maxlength="1000" aria-describedby="description-error"></textarea>
+            <p id="description-error" class="field-error" role="alert"></p>
+          </div>
+          <fieldset class="field full">
+            <legend>Impact <span aria-hidden="true">*</span></legend>
+            <div class="radio-row">
+              <label><input type="radio" name="impact" value="Low"> Low</label>
+              <label><input type="radio" name="impact" value="Medium"> Medium</label>
+              <label><input type="radio" name="impact" value="High"> High</label>
+            </div>
+            <p id="impact-error" class="field-error" role="alert"></p>
+          </fieldset>
+        </div>
+        <div id="form-message" class="form-message" role="status" aria-live="polite"></div>
+        <button class="button primary" type="submit">Submit ticket</button>
+      </form>
+    </section>
+
+    <section id="confirmation-view" class="view" aria-labelledby="confirmation-heading" hidden>
+      <div id="confirmation" class="confirmation-card"></div>
+    </section>
+
+    <section id="tickets-view" class="view" aria-labelledby="tickets-heading" hidden>
+      <div class="page-header">
+        <div><p class="eyebrow">Ticket management</p><h1 id="tickets-heading">My Tickets</h1></div>
+        <button class="button primary" type="button" data-view="create">Create Ticket</button>
+      </div>
+      <div class="filter-bar" role="group" aria-label="Ticket filters">
+        <label>Category
+          <select id="category-filter"><option value="">All categories</option></select>
+        </label>
+        <label>Status
+          <select id="status-filter">
+            <option value="">All statuses</option>
+            <option value="Open">Open</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Resolved">Resolved</option>
+            <option value="Closed">Closed</option>
+          </select>
+        </label>
+        <label>Reference
+          <input id="reference-filter" type="search" placeholder="SDP-...">
+        </label>
+        <button id="clear-filters" class="button secondary" type="button">Clear</button>
+      </div>
+      <div id="ticket-results" class="ticket-list"></div>
+    </section>
+
+    <section id="details-view" class="view" aria-labelledby="details-heading" hidden>
+      <button class="text-button" type="button" data-view="tickets">← Back to My Tickets</button>
+      <div id="ticket-details"></div>
+    </section>
+
+    <section id="support-view" class="view" aria-label="Support information page" aria-labelledby="support-page-heading" hidden>
+      <h1 id="support-page-heading">Support information</h1>
+      <div class="support-panel">
+        <p>This browser-local demonstration does not send data to a shared helpdesk.</p>
+        <p>Ticket status indicators represent local ticket workflow states, not live infrastructure monitoring.</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="js/storage.js"></script>
+  <script src="js/validation.js"></script>
+  <script src="js/lifecycle.js"></script>
+  <script src="js/telemetry.js"></script>
+  <script src="js/tickets.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

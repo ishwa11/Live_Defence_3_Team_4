@@ -1,0 +1,8 @@
+[
+  {"id":"laptop","name":"Laptop","description":"Laptop hardware, battery, performance or device setup.","icon":"LP"},
+  {"id":"network","name":"Network","description":"Wi-Fi, wired connection, VPN or connectivity problems.","icon":"NW"},
+  {"id":"email","name":"Email","description":"Email access, delivery, calendar or mailbox issues.","icon":"EM"},
+  {"id":"software","name":"Software","description":"Application installation, updates or application errors.","icon":"SW"},
+  {"id":"printer","name":"Printer","description":"Printer setup, queues, scanning or print quality.","icon":"PR"},
+  {"id":"access","name":"Access","description":"Account, password, permissions or access requests.","icon":"AC"}
+]
