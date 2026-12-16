@@ -1,0 +1,37 @@
+name: Infrastructure Validation
+
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    environment:
+      name: infrastructure-review
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+      - name: Format check
+        run: terraform fmt -check -recursive infra
+      - name: Validate bootstrap module
+        working-directory: infra/bootstrap
+        run: |
+          terraform init -backend=false
+          terraform validate
+      - name: Validate workload module
+        working-directory: infra/workload
+        run: |
+          terraform init -backend=false
+          terraform validate
+      - name: Check expected Terraform source count
+        run: |
+          test "$(find infra/bootstrap -maxdepth 1 -name '*.tf' | wc -l)" -eq 2
+          test "$(find infra/workload -maxdepth 1 -name '*.tf' | wc -l)" -eq 3
