@@ -1,0 +1,33 @@
+name: Pull Request Validation
+
+on:
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+        working-directory: testing
+      - run: npm run validate:html
+        working-directory: testing
+      - run: npm run validate:css
+        working-directory: testing
+      - run: npm run validate:js
+        working-directory: testing
+      - run: npm run validate:json
+        working-directory: testing
+      - name: Check consolidated Playwright suite count
+        run: test "$(find testing/tests -maxdepth 1 -name '*.spec.js' | wc -l)" -eq 3
+      - run: npx playwright install --with-deps chromium
+        working-directory: testing
+      - run: npm test
+        working-directory: testing

@@ -1,0 +1,31 @@
+@media (width <= 900px) {
+  .site-header { align-items:flex-start; flex-wrap:wrap; padding:12px 18px; }
+  .brand { min-width:0; }
+  .main-nav { order:3; width:100%; margin:0; overflow-x:auto; }
+  .main-nav button { white-space:nowrap; }
+  .stats-grid { grid-template-columns:repeat(3,1fr); }
+  .catalogue-grid { grid-template-columns:repeat(2,1fr); }
+  .ticket-card { grid-template-columns:1fr 130px auto; }
+  .ticket-card .impact { display:none; }
+  .filter-bar { grid-template-columns:1fr 1fr; }
+}
+
+@media (width <= 600px) {
+  main { padding:20px 14px 48px; }
+  .site-header { position:static; }
+  .brand small { display:none; }
+  .version-badge { margin-left:auto; }
+  .hero { min-height:220px; padding:28px 22px; }
+  .hero h1 { font-size:30px; }
+  .hero-actions { flex-direction:column; }
+  .stats-grid { grid-template-columns:repeat(2,1fr); }
+  .catalogue-grid { grid-template-columns:1fr; }
+  .section-heading, .page-header { align-items:flex-start; }
+  .form-grid { grid-template-columns:1fr; }
+  .field.full { grid-column:auto; }
+  .radio-row { flex-direction:column; gap:8px; }
+  .filter-bar { grid-template-columns:1fr; }
+  .ticket-card { grid-template-columns:1fr; }
+  .ticket-card .impact { display:block; }
+  .detail-grid { grid-template-columns:1fr; }
+}

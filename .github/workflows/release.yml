@@ -1,0 +1,140 @@
+name: Release v1.0.0
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  approve-release:
+    runs-on: ubuntu-latest
+    environment:
+      name: approved-production
+    steps:
+      - name: Require protected environment approval before deployment
+        run: echo "Protected production environment approved."
+
+  release:
+    runs-on: ubuntu-latest
+    needs: approve-release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+        working-directory: testing
+      - run: npm run validate:html
+        working-directory: testing
+      - run: npm run validate:css
+        working-directory: testing
+      - run: npm run validate:js
+        working-directory: testing
+      - run: npm run validate:json
+        working-directory: testing
+      - run: npx playwright install --with-deps chromium
+        working-directory: testing
+      - run: npm test
+        working-directory: testing
+      - run: bash scripts/package.sh dist
+      - name: Configure approved AWS role
+        id: aws-auth
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: ServiceDeskPro-Release-${{ github.run_id }}
+      - name: Verify approved account and SSM target
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+          EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+          RELEASES_BUCKET: ${{ vars.RELEASES_BUCKET }}
+          EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
+          WEBSITE_URL: ${{ vars.WEBSITE_URL }}
+        run: |
+          test -n "$AWS_REGION" && test -n "$AWS_ACCOUNT_ID" && test -n "$RELEASES_BUCKET"
+          test -n "$EVIDENCE_BUCKET" && test -n "$EC2_INSTANCE_ID" && test -n "$WEBSITE_URL"
+          bash scripts/preflight.sh "$AWS_ACCOUNT_ID" "$AWS_REGION" "$EC2_INSTANCE_ID"
+      - name: Generate pending release manifest
+        run: |
+          VERSION=$(cat VERSION)
+          ARTIFACT="dist/servicedesk-pro-${VERSION}.zip"
+          CHECKSUM=$(awk '{print $1}' "${ARTIFACT}.sha256")
+          python3 - "$GITHUB_SHA" "$VERSION" "$ARTIFACT" "$CHECKSUM" <<'PY'
+          import json, sys
+          from datetime import datetime, timezone
+          sha, version, artifact, checksum = sys.argv[1:]
+          with open("dist/release-manifest.json", "w", encoding="utf-8") as handle:
+              json.dump({
+                  "application": "ServiceDesk Pro",
+                  "version": version,
+                  "commitSHA": sha,
+                  "artifactFilename": artifact.split("/")[-1],
+                  "checksum": checksum,
+                  "deploymentTimestamp": datetime.now(timezone.utc).isoformat(),
+                  "targetEnvironment": "approved-production",
+                  "verificationResult": "pending"
+              }, handle, indent=2)
+          PY
+      - name: Upload immutable versioned artifact
+        env:
+          RELEASES_BUCKET: ${{ vars.RELEASES_BUCKET }}
+        run: aws s3 cp dist/ "s3://${RELEASES_BUCKET}/releases/v$(cat VERSION)/${GITHUB_SHA}/" --recursive
+      - name: Deploy via approved Systems Manager
+        id: deploy
+        env:
+          RELEASES_BUCKET: ${{ vars.RELEASES_BUCKET }}
+          EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+        run: |
+          bash scripts/deploy.sh "dist/servicedesk-pro-$(cat VERSION).zip" "$RELEASES_BUCKET" "$EC2_INSTANCE_ID"
+          echo "deployed_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+      - name: HTTP smoke verification
+        id: http-smoke
+        env:
+          WEBSITE_URL: ${{ vars.WEBSITE_URL }}
+        run: bash scripts/smoke-test.sh "$WEBSITE_URL"
+      - name: Browser ticket workflow verification
+        id: browser-smoke
+        env:
+          BASE_URL: ${{ vars.WEBSITE_URL }}
+        run: npm run test:deployment
+        working-directory: testing
+      - name: Record verification outcome
+        if: always() && steps.aws-auth.outcome == 'success'
+        env:
+          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
+          HTTP_OUTCOME: ${{ steps.http-smoke.outcome }}
+          BROWSER_OUTCOME: ${{ steps.browser-smoke.outcome }}
+          DEPLOYED_AT: ${{ steps.deploy.outputs.deployed_at }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          path = Path("dist/release-manifest.json")
+          manifest = json.loads(path.read_text(encoding="utf-8"))
+          passed = all(os.environ.get(key) == "success" for key in ("DEPLOY_OUTCOME", "HTTP_OUTCOME", "BROWSER_OUTCOME"))
+          manifest["verificationResult"] = "passed" if passed else "failed"
+          manifest["deploymentTimestamp"] = os.environ.get("DEPLOYED_AT") or manifest.get("deploymentTimestamp")
+          manifest["verificationRecordedAt"] = datetime.now(timezone.utc).isoformat()
+          path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          PY
+      - name: Archive sanitized evidence
+        if: always() && steps.aws-auth.outcome == 'success'
+        env:
+          RELEASES_BUCKET: ${{ vars.RELEASES_BUCKET }}
+          EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
+        run: |
+          VERSION=$(cat VERSION)
+          PREFIX="v${VERSION}/${GITHUB_SHA}"
+          aws s3 cp dist/release-manifest.json "s3://${EVIDENCE_BUCKET}/${PREFIX}/release-manifest.json"
+          if [[ -d testing/test-results ]]; then aws s3 cp testing/test-results/ "s3://${EVIDENCE_BUCKET}/${PREFIX}/test-results/" --recursive; fi
+          if [[ -d testing/playwright-report ]]; then aws s3 cp testing/playwright-report/ "s3://${EVIDENCE_BUCKET}/${PREFIX}/playwright-report/" --recursive; fi
+          aws s3 cp dist/release-manifest.json "s3://${RELEASES_BUCKET}/releases/v${VERSION}/${GITHUB_SHA}/release-manifest.json"

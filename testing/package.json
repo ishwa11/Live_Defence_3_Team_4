@@ -1,0 +1,20 @@
+{
+  "name": "servicedesk-pro",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node ../scripts/static-server.js",
+    "test": "playwright test",
+    "test:deployment": "playwright test tests/application.spec.js --grep 'deployed v1.0.0 release' --project=desktop",
+    "validate:html": "html-validate ../index.html ../members/index.html ../members/team-workflow.html ../members/nisha-terraform-deployment.html",
+    "validate:css": "stylelint '../css/**/*.css'",
+    "validate:js": "node --check ../js/app.js && node --check ../js/tickets.js && node --check ../js/validation.js && node --check ../js/storage.js && node --check ../js/lifecycle.js && node --check ../js/telemetry.js",
+    "validate:json": "node -e \"JSON.parse(require('fs').readFileSync('../data/categories.json','utf8'))\""
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "html-validate": "^11.29.0",
+    "stylelint": "^18.2.0",
+    "stylelint-config-standard": "^41.1.0"
+  }
+}
