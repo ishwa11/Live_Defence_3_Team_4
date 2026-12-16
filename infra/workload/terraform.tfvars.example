@@ -1,0 +1,13 @@
+# Linux/Nginx demo workload. Public HTTP is open; approve before applying.
+aws_region            = "ap-south-1"
+account_id            = "868859238853"
+bucket_prefix         = "servicedesk-team4"
+instance_type         = "t3.medium"
+client_cidr           = "0.0.0.0/0"
+github_repo           = "mk27mk27/servicedesk-pro"
+github_owner_id       = "196591413"
+github_repository_id  = "1497563119"
+github_branch         = "main"
+create_github_oidc    = true
+# This account already listed the GitHub OIDC provider. Leave empty only if a fresh check confirms it is absent.
+existing_github_oidc_provider_arn = "arn:aws:iam::868859238853:oidc-provider/token.actions.githubusercontent.com"
