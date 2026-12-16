@@ -1,0 +1,1 @@
+# Place sanitized local Nginx access/error logs here for the local Alloy demo; never commit production/raw sensitive logs.

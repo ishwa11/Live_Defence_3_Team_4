@@ -1,0 +1,48 @@
+// Replace the Loki endpoint only with an approved collector endpoint.
+local.file_match "nginx_access" {
+  path_targets = [{"__path__" = "/var/log/nginx/servicedesk-access.log", "job" = "nginx", "service" = "servicedesk-pro", "log_type" = "access"}]
+}
+
+loki.source.file "nginx_access" {
+  targets    = local.file_match.nginx_access.targets
+  forward_to = [loki.write.local.receiver]
+}
+
+local.file_match "nginx_error" {
+  path_targets = [{"__path__" = "/var/log/nginx/servicedesk-error.log", "job" = "nginx", "service" = "servicedesk-pro", "log_type" = "error"}]
+}
+
+loki.source.file "nginx_error" {
+  targets    = local.file_match.nginx_error.targets
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+otelcol.receiver.otlp "browser" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+  http {
+    endpoint = "0.0.0.0:4318"
+    cors {
+      allowed_origins = ["http://127.0.0.1:4173"]
+    }
+  }
+  output {
+    traces = [otelcol.exporter.otlp.tempo.input]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+    tls {
+      insecure = true
+    }
+  }
+}
