@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node ../scripts/static-server.js",
     "test": "playwright test",
-    "test:deployment": "playwright test tests/application.spec.js --grep 'deployed v1.0.0 release' --project=desktop",
+    "test:deployment": "playwright test tests/application.spec.js --grep 'serves a working ticket form' --project=desktop",
     "validate:html": "html-validate ../index.html ../members/index.html ../members/team-workflow.html ../members/nisha-terraform-deployment.html",
     "validate:css": "stylelint '../css/**/*.css'",
     "validate:js": "node --check ../js/app.js && node --check ../js/tickets.js && node --check ../js/validation.js && node --check ../js/storage.js && node --check ../js/lifecycle.js && node --check ../js/telemetry.js",

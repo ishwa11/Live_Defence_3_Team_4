@@ -1,4 +1,4 @@
-name: Release v1.0.0
+name: Release (version from VERSION)
 
 on:
   push:
@@ -11,6 +11,7 @@ permissions:
 jobs:
   approve-release:
     runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
     environment:
       name: approved-production
     steps:
@@ -19,12 +20,19 @@ jobs:
 
   release:
     runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
     needs: approve-release
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v4
+      - name: Block the intentionally defective v2.0.0 exercise build
+        run: |
+          if [[ "$(tr -d '\r\n' < VERSION)" == "2.0.0" ]]; then
+            echo "The v2.0.0 priority-defect exercise must not be deployed." >&2
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

@@ -33,6 +33,16 @@
     return "status-" + status.toLowerCase().replace(/\s+/g, "-");
   }
 
+  function calculatePriority(impact) {
+    if (impact === "High") return "P3";
+    if (impact === "Medium") return "P2";
+    return "P1";
+  }
+
+  function getPriority(ticket) {
+    return ticket.priority || calculatePriority(ticket.impact);
+  }
+
   function escapeText(value) {
     return String(value);
   }
@@ -56,6 +66,7 @@
       subject: values.subject.trim(),
       description: values.description.trim(),
       impact: values.impact,
+      priority: calculatePriority(values.impact),
       status: "Open",
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -107,6 +118,7 @@
       ["Subject", ticket.subject],
       ["Description", ticket.description],
       ["Impact", ticket.impact],
+      ["Priority", getPriority(ticket)],
       ["Created", formatDate(ticket.createdAt)],
       ["Status", ticket.status]
     ].forEach(function (item) {
@@ -163,6 +175,10 @@
     impact.className = "impact";
     impact.textContent = ticket.impact + " impact";
 
+    const priority = document.createElement("div");
+    priority.className = "ticket-meta";
+    priority.textContent = "Priority: " + getPriority(ticket);
+
     const status = document.createElement("span");
     status.className = "status " + statusClass(ticket.status);
     status.textContent = ticket.status;
@@ -187,7 +203,7 @@
       }
     }
 
-    card.append(titleArea, category, impact, status, actions);
+    card.append(titleArea, category, impact, priority, status, actions);
     return card;
   }
 
@@ -252,6 +268,7 @@
       ["Subject", ticket.subject],
       ["Description", ticket.description],
       ["Impact", ticket.impact],
+      ["Priority", getPriority(ticket)],
       ["Status", ticket.status],
       ["Created", formatDate(ticket.createdAt)],
       ["Last updated", formatDate(ticket.updatedAt)]

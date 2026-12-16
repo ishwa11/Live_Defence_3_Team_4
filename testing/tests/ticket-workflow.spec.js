@@ -1,13 +1,13 @@
 const { test, expect } = require("@playwright/test");
 
-async function submitTicket(page, employeeId = "EMP-1001") {
+async function submitTicket(page, employeeId = "EMP-1001", impact = "High") {
   await page.goto("/");
   await page.getByRole("button", { name: "Create Ticket" }).first().click();
   await page.locator("#employee-id").fill(employeeId);
   await page.locator("#category").selectOption("laptop");
   await page.locator("#subject").fill("Laptop will not start");
   await page.locator("#description").fill("The laptop does not power on at the office desk.");
-  await page.getByLabel("High").check();
+  await page.getByLabel(impact).check();
   await page.getByRole("button", { name: "Submit ticket" }).click();
 }
 
@@ -19,6 +19,12 @@ test("valid ticket creates confirmation and persists after reload", async ({ pag
   await page.reload();
   await page.getByRole("button", { name: "My Tickets" }).first().click();
   await expect(page.locator("#ticket-results").getByText("Laptop will not start")).toBeVisible();
+});
+
+test("v2.0.0 exercise reproduces the reversed high-impact priority defect", async ({ page }) => {
+  await submitTicket(page, "EMP-1004", "High");
+  await expect(page.locator("#confirmation")).toContainText("Priority");
+  await expect(page.locator("#confirmation")).toContainText("P3");
 });
 
 test("category and reference filters and empty state work", async ({ page }) => {
