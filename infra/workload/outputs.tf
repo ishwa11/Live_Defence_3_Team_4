@@ -3,7 +3,7 @@ output "ec2_instance_id" {
 }
 
 output "ec2_instance_profile_name" {
-  value = aws_iam_instance_profile.service.name
+  value = data.aws_iam_instance_profile.existing_ec2.name
 }
 
 output "ec2_public_ip" {
@@ -27,7 +27,7 @@ output "account_id" {
 }
 
 output "github_role_arn" {
-  value       = aws_iam_role.github_actions_deploy.arn
+  value       = data.aws_iam_role.existing_github.arn
   description = "Set this as the AWS_DEPLOY_ROLE_ARN GitHub repository variable."
 }
 
