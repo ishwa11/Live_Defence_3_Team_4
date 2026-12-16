@@ -11,7 +11,7 @@
   --green: #16834d;
   --orange: #b45309;
   --red: #b42318;
-  --shadow: 0 8px 24px rgba(26, 52, 91, .08);
+  --shadow: 0 8px 24px rgb(26 52 91 / 8%);
 }
 
 * { box-sizing: border-box; }
