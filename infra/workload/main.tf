@@ -21,6 +21,16 @@ provider "aws" {
 
 data "aws_partition" "current" {}
 
+variable "team_name" {
+  type        = string
+  description = "Administrator-assigned team name."
+
+  validation {
+    condition     = can(regex("^[a-z0-9-]+$", var.team_name))
+    error_message = "Team name must contain lowercase letters, numbers or hyphens."
+  }
+}
+
 variable "aws_region" {
   type        = string
   description = "Approved AWS region."
@@ -66,7 +76,7 @@ variable "client_cidr" {
 variable "github_repo" {
   type        = string
   description = "GitHub owner/repository allowed to deploy from the protected main branch."
-  default     = "mk27mk27/servicedesk-pro"
+  default     = "ishwa11/Live_Defence_3_Team_4"
 
   validation {
     condition     = can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", var.github_repo))
@@ -131,34 +141,6 @@ locals {
   github_subject              = "repo:${local.github_repo_parts[0]}@${var.github_owner_id}/${local.github_repo_parts[1]}@${var.github_repository_id}:ref:refs/heads/${var.github_branch}"
 }
 
-resource "aws_iam_openid_connect_provider" "github" {
-  count          = local.create_github_oidc_provider ? 1 : 0
-  url            = local.github_oidc_url
-  client_id_list = ["sts.amazonaws.com"]
-}
-
-resource "aws_iam_role" "github_actions_deploy" {
-  name        = "servicedesk-github-actions-deploy"
-  description = "GitHub Actions deployment role limited to ${var.github_repo} main."
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect = "Allow"
-      Principal = {
-        Federated = local.github_oidc_provider_arn
-      }
-      Action = "sts:AssumeRoleWithWebIdentity"
-      Condition = {
-        StringEquals = {
-          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = local.github_subject
-        }
-      }
-    }]
-  })
-
-  depends_on = [aws_iam_openid_connect_provider.github]
-}
 
 resource "aws_vpc" "service" {
   cidr_block           = "10.20.0.0/16"
@@ -215,46 +197,6 @@ resource "aws_security_group" "service" {
   }
 }
 
-resource "aws_iam_role" "ec2_service" {
-  name        = "servicedesk-ec2-service"
-  description = "EC2 instance role for Systems Manager and read-only release artifact access."
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect = "Allow"
-      Principal = {
-        Service = "ec2.amazonaws.com"
-      }
-      Action = "sts:AssumeRole"
-    }]
-  })
-}
-
-resource "aws_iam_role_policy_attachment" "ec2_ssm" {
-  role       = aws_iam_role.ec2_service.name
-  policy_arn = "arn:${data.aws_partition.current.partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
-}
-
-resource "aws_iam_role_policy" "ec2_release_read" {
-  name = "servicedesk-ec2-release-read"
-  role = aws_iam_role.ec2_service.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = ["s3:GetObject"]
-      Resource = ["${aws_s3_bucket.releases.arn}/releases/*"]
-    }]
-  })
-}
-
-resource "aws_iam_instance_profile" "service" {
-  name = "servicedesk-ec2-profile"
-  role = aws_iam_role.ec2_service.name
-}
-
 data "aws_ami" "amazon_linux" {
   most_recent = true
   owners      = ["amazon"]
@@ -264,6 +206,13 @@ data "aws_ami" "amazon_linux" {
     values = ["al2023-ami-*-x86_64"]
   }
 }
+# Reference existing administrator-managed IAM resources
+data "aws_iam_instance_profile" "existing_ec2" {
+  name = "c2c-${var.team_name}-ec2"
+}
+data "aws_iam_role" "existing_github" {
+  name = "c2c-${var.team_name}-github"
+}
 
 resource "aws_instance" "service" {
   ami                         = data.aws_ami.amazon_linux.id
@@ -271,7 +220,7 @@ resource "aws_instance" "service" {
   subnet_id                   = aws_subnet.public.id
   vpc_security_group_ids      = [aws_security_group.service.id]
   associate_public_ip_address = true
-  iam_instance_profile        = aws_iam_instance_profile.service.name
+  iam_instance_profile        = data.aws_iam_instance_profile.existing_ec2.name
   user_data                   = file("${path.module}/user-data.sh")
 
   root_block_device {
@@ -282,51 +231,4 @@ resource "aws_instance" "service" {
   }
 
   tags = { Name = "servicedesk-pro-v1" }
-}
-
-resource "aws_iam_role_policy" "github_actions_deploy" {
-  name = "servicedesk-github-actions-deploy"
-  role = aws_iam_role.github_actions_deploy.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid    = "UploadReleaseAndEvidenceObjects"
-        Effect = "Allow"
-        Action = ["s3:AbortMultipartUpload", "s3:PutObject"]
-        Resource = [
-          "${aws_s3_bucket.releases.arn}/releases/*",
-          "${aws_s3_bucket.evidence.arn}/v*/*"
-        ]
-      },
-      {
-        Sid      = "ReadReleaseAndEvidenceBucketMetadata"
-        Effect   = "Allow"
-        Action   = ["s3:GetBucketLocation", "s3:ListBucket"]
-        Resource = [aws_s3_bucket.releases.arn, aws_s3_bucket.evidence.arn]
-      },
-      {
-        Sid      = "CheckDeploymentTargetAndCaller"
-        Effect   = "Allow"
-        Action   = ["ec2:DescribeInstances", "ssm:DescribeInstanceInformation", "sts:GetCallerIdentity"]
-        Resource = "*"
-      },
-      {
-        Sid    = "RunDeploymentOnManagedInstance"
-        Effect = "Allow"
-        Action = ["ssm:SendCommand"]
-        Resource = [
-          "arn:${data.aws_partition.current.partition}:ssm:${var.aws_region}::document/AWS-RunShellScript",
-          "arn:${data.aws_partition.current.partition}:ec2:${var.aws_region}:${var.account_id}:instance/${aws_instance.service.id}"
-        ]
-      },
-      {
-        Sid      = "ReadDeploymentCommandResults"
-        Effect   = "Allow"
-        Action   = ["ssm:ListCommandInvocations"]
-        Resource = "*"
-      }
-    ]
-  })
 }
