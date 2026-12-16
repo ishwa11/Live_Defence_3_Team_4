@@ -7,7 +7,7 @@ ARTIFACT="servicedesk-pro-${VERSION}.zip"
 mkdir -p "$OUT_DIR"
 rm -f "$OUT_DIR/$ARTIFACT" "$OUT_DIR/$ARTIFACT.sha256" "$OUT_DIR/release-manifest.json"
 
-zip -rq "$OUT_DIR/$ARTIFACT" index.html FLOW.md README.md VERSION css js data
+zip -rq "$OUT_DIR/$ARTIFACT" index.html VERSION css js data
 CHECKSUM=$(sha256sum "$OUT_DIR/$ARTIFACT" | awk '{print $1}')
 printf "%s  %s\n" "$CHECKSUM" "$ARTIFACT" > "$OUT_DIR/$ARTIFACT.sha256"
 
