@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 test("home loads with navigation and local statistics", async ({ page }) => {
   await expect(page).toHaveTitle(/ServiceDesk Pro/);
   await expect(page.getByRole("heading", { name: "Welcome to ServiceDesk Pro" })).toBeVisible();
-  await expect(page.getByText("v2.0.0")).toBeVisible();
+  await expect(page.getByText("v2.0.1")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ticket statistics" })).toBeVisible();
 });
 
@@ -28,10 +28,10 @@ test("page and assets respond successfully without unexpected page errors", asyn
   expect(exceptions).toEqual([]);
 });
 
-test("v2.0.0 exercise serves a working ticket form", async ({ page }) => {
+test("v2.0.1 hotfix serves a working ticket form", async ({ page }) => {
   const response = await page.goto("/");
   expect(response.status()).toBe(200);
-  await expect(page.getByText("v2.0.0")).toBeVisible();
+  await expect(page.getByText("v2.0.1")).toBeVisible();
   await page.getByRole("button", { name: "Create Ticket" }).first().click();
   await page.locator("#employee-id").fill("EMP-1003");
   await page.locator("#category").selectOption("email");

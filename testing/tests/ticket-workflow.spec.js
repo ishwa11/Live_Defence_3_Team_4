@@ -21,10 +21,25 @@ test("valid ticket creates confirmation and persists after reload", async ({ pag
   await expect(page.locator("#ticket-results").getByText("Laptop will not start")).toBeVisible();
 });
 
-test("v2.0.0 exercise reproduces the reversed high-impact priority defect", async ({ page }) => {
+test("v2.0.1 hotfix maps High impact to P1", async ({ page }) => {
   await submitTicket(page, "EMP-1004", "High");
-  await expect(page.locator("#confirmation")).toContainText("Priority");
-  await expect(page.locator("#confirmation")).toContainText("P3");
+  const confirmation = page.locator("#confirmation");
+  await expect(confirmation.getByText("Priority", { exact: true })).toBeVisible();
+  await expect(confirmation.getByText("P1", { exact: true })).toBeVisible();
+});
+
+test("v2.0.1 hotfix maps Medium impact to P2", async ({ page }) => {
+  await submitTicket(page, "EMP-1005", "Medium");
+  const confirmation = page.locator("#confirmation");
+  await expect(confirmation.getByText("Priority", { exact: true })).toBeVisible();
+  await expect(confirmation.getByText("P2", { exact: true })).toBeVisible();
+});
+
+test("v2.0.1 hotfix maps Low impact to P3", async ({ page }) => {
+  await submitTicket(page, "EMP-1006", "Low");
+  const confirmation = page.locator("#confirmation");
+  await expect(confirmation.getByText("Priority", { exact: true })).toBeVisible();
+  await expect(confirmation.getByText("P3", { exact: true })).toBeVisible();
 });
 
 test("category and reference filters and empty state work", async ({ page }) => {

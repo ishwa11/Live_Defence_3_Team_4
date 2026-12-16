@@ -7,7 +7,8 @@ This case study demonstrates an isolated defect and its hotfix:
   the defect. This branch is for the exercise only; do not merge it to `main` or
   deploy it to a shared or production environment.
 - `feature/hotfix-v2.0.1` is based on the exercise branch and fixes the mapping.
-  The hotfix maps High to P1, Medium to P2, and Low to P3.
+  The hotfix maps High to P1, Medium to P2, and Low to P3, with regression tests
+  for all three impact values.
 
 The GitHub release workflow deploys from `main`, not feature branches. Keep both
 exercise branches separate from `main`; create a reviewed production release

@@ -34,9 +34,10 @@
   }
 
   function calculatePriority(impact) {
-    if (impact === "High") return "P3";
+    if (impact === "High") return "P1";
     if (impact === "Medium") return "P2";
-    return "P1";
+    if (impact === "Low") return "P3";
+    throw new RangeError("Cannot calculate priority for an unsupported impact.");
   }
 
   function getPriority(ticket) {
