@@ -1,0 +1,7 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: ServiceDesk notifications
+    folder: ServiceDesk
+    interval: 5m
+    rules: []

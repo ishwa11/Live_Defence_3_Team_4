@@ -1,0 +1,45 @@
+groups:
+  - name: servicedesk-baseline
+    rules:
+      - alert: WebsiteUnavailable
+        expr: probe_success == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "ServiceDesk website probe is failing"
+      - alert: NodeExporterTargetDown
+        expr: up{job="node"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "EC2 Node Exporter target is unreachable"
+      - alert: EC2HighCPU
+        expr: 100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{job="node",mode="idle"}[5m]))) > 80
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "EC2 CPU has exceeded 80% for 2 minutes"
+      - alert: EC2HighMemory
+        expr: 100 * (1 - node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes{job="node"}) > 85
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "EC2 memory usage has exceeded 85% for 2 minutes"
+      - alert: EC2HighRootDiskUsage
+        expr: 100 * (1 - node_filesystem_avail_bytes{job="node",mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{job="node",mountpoint="/",fstype!~"tmpfs|overlay"}) > 80
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "EC2 root disk usage has exceeded 80%"
+      - alert: HTTPProbeLatencyHigh
+        expr: probe_duration_seconds > 0.5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Website probe duration has exceeded 500ms for 2 minutes"
