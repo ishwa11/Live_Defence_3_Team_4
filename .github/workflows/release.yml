@@ -1,3 +1,4 @@
+
 name: Release v1.0.0
 
 on:
@@ -23,26 +24,45 @@ jobs:
     permissions:
       contents: read
       id-token: write
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: npm ci
+
+      - name: Install testing dependencies
+        run: npm ci
         working-directory: testing
-      - run: npm run validate:html
+
+      - name: Validate HTML
+        run: npm run validate:html
         working-directory: testing
-      - run: npm run validate:css
+
+      - name: Validate CSS
+        run: npm run validate:css
         working-directory: testing
-      - run: npm run validate:js
+
+      - name: Validate JavaScript
+        run: npm run validate:js
         working-directory: testing
-      - run: npm run validate:json
+
+      - name: Validate JSON
+        run: npm run validate:json
         working-directory: testing
-      - run: npx playwright install --with-deps chromium
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
         working-directory: testing
-      - run: npm test
+
+      - name: Run application tests
+        run: npm test
         working-directory: testing
-      - run: bash scripts/package.sh dist
+
+      - name: Package application
+        run: bash scripts/package.sh dist
+
       - name: Configure approved AWS role
         id: aws-auth
         uses: aws-actions/configure-aws-credentials@v4
@@ -50,6 +70,7 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: ServiceDeskPro-Release-${{ github.run_id }}
+
       - name: Verify approved account and SSM target
         env:
           AWS_REGION: ${{ vars.AWS_REGION }}
@@ -59,14 +80,20 @@ jobs:
           EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
           WEBSITE_URL: ${{ vars.WEBSITE_URL }}
         run: |
-          test -n "$AWS_REGION" && test -n "$AWS_ACCOUNT_ID" && test -n "$RELEASES_BUCKET"
-          test -n "$EVIDENCE_BUCKET" && test -n "$EC2_INSTANCE_ID" && test -n "$WEBSITE_URL"
-          bash scripts/preflight.sh "$AWS_ACCOUNT_ID" "$AWS_REGION" "$EC2_INSTANCE_ID"
+          test -n "$AWS_REGION"
+          test -n "$AWS_ACCOUNT_ID"
+          test -n "$RELEASES_BUCKET"
+          test -n "$EVIDENCE_BUCKET"
+          test -n "$EC2_INSTANCE_ID"
+          test -n "$WEBSITE_URL"
 
+          bash scripts/preflight.sh \
+            "$AWS_ACCOUNT_ID" \
+            "$AWS_REGION" \
+            "$EC2_INSTANCE_ID"
 
-
-
-      - name: Initialize EC2 Web Server
+      # EC2 initialization, Nginx and Node Exporter installation
+      - name: Initialize EC2 and Install Node Exporter
         env:
           EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
         run: |
@@ -77,8 +104,9 @@ jobs:
           set -Eeuo pipefail
 
           BASE="/var/www/servicedesk"
+          VERSION="1.13.1"
 
-          echo "Installing Nginx and required packages"
+          echo "Installing required packages"
           dnf install -y nginx awscli unzip
 
           mkdir -p "$BASE/releases/bootstrap"
@@ -94,6 +122,8 @@ jobs:
           if [[ ! -e "$BASE/current" && ! -L "$BASE/current" ]]; then
               ln -s "$BASE/releases/bootstrap" "$BASE/current"
           fi
+
+          echo "Creating Nginx configuration"
 
           cat > /etc/nginx/conf.d/servicedesk.conf <<'NGINX'
           log_format servicedesk_json escape=json '{"time":"$time_iso8601","request_method":"$request_method","uri":"$uri","status":$status,"request_time":$request_time,"body_bytes_sent":$body_bytes_sent,"request_id":"$request_id"}';
@@ -115,16 +145,72 @@ jobs:
           }
           NGINX
 
-          echo "Validating Nginx configuration"
           nginx -t
-
           systemctl enable --now nginx
           systemctl is-active nginx
 
+          echo "Checking SSM Agent"
           systemctl enable --now amazon-ssm-agent
           systemctl is-active amazon-ssm-agent
 
-          curl --version
+          echo "Installing Prometheus Node Exporter"
+
+          ARCH=$(uname -m)
+
+          case "$ARCH" in
+              x86_64) ARCH="amd64" ;;
+              aarch64) ARCH="arm64" ;;
+              *)
+                  echo "Unsupported architecture: $ARCH"
+                  exit 1
+                  ;;
+          esac
+
+          ARCHIVE="node_exporter-${VERSION}.linux-${ARCH}.tar.gz"
+          DOWNLOAD_URL="https://github.com/prometheus/node_exporter/releases/download/v${VERSION}"
+
+          curl -fsSL "$DOWNLOAD_URL/$ARCHIVE" -o "/tmp/$ARCHIVE"
+          curl -fsSL "$DOWNLOAD_URL/sha256sums.txt" -o /tmp/node_exporter_sha256sums.txt
+
+          grep " ${ARCHIVE}$" /tmp/node_exporter_sha256sums.txt | (cd /tmp && sha256sum -c -)
+
+          tar -xzf "/tmp/$ARCHIVE" -C /tmp
+
+          if ! getent group node_exporter >/dev/null; then
+              groupadd --system node_exporter
+          fi
+
+          if ! id node_exporter >/dev/null 2>&1; then
+              useradd --system --no-create-home --gid node_exporter --shell /sbin/nologin node_exporter
+          fi
+
+          install -o root -g root -m 0755 \
+              "/tmp/node_exporter-${VERSION}.linux-${ARCH}/node_exporter" \
+              /usr/local/bin/node_exporter
+
+          cat > /etc/systemd/system/node_exporter.service <<'SERVICE'
+          [Unit]
+          Description=Prometheus Node Exporter
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          User=node_exporter
+          Group=node_exporter
+          Type=simple
+          ExecStart=/usr/local/bin/node_exporter --web.listen-address=:9100
+          Restart=always
+
+          [Install]
+          WantedBy=multi-user.target
+          SERVICE
+
+          systemctl daemon-reload
+          systemctl enable --now node_exporter
+          systemctl is-active node_exporter
+
+          echo "Checking Node Exporter metrics endpoint"
+          curl -fsS http://127.0.0.1:9100/metrics | head -n 5
 
           echo "ServiceDesk EC2 initialization completed"
           """
@@ -138,7 +224,7 @@ jobs:
             --instance-ids "$EC2_INSTANCE_ID" \
             --document-name "AWS-RunShellScript" \
             --parameters file:///tmp/ssm-parameters.json \
-            --comment "Initialize ServiceDesk EC2 web server" \
+            --comment "Initialize ServiceDesk and install Node Exporter" \
             --query 'Command.CommandId' \
             --output text)
 
@@ -146,16 +232,19 @@ jobs:
 
           bash scripts/ssm-wait.sh "$COMMAND_ID" "$EC2_INSTANCE_ID" 900
 
-
+      # Generate release manifest
       - name: Generate pending release manifest
         run: |
           VERSION=$(cat VERSION)
           ARTIFACT="dist/servicedesk-pro-${VERSION}.zip"
           CHECKSUM=$(awk '{print $1}' "${ARTIFACT}.sha256")
+
           python3 - "$GITHUB_SHA" "$VERSION" "$ARTIFACT" "$CHECKSUM" <<'PY'
           import json, sys
           from datetime import datetime, timezone
+
           sha, version, artifact, checksum = sys.argv[1:]
+
           with open("dist/release-manifest.json", "w", encoding="utf-8") as handle:
               json.dump({
                   "application": "ServiceDesk Pro",
@@ -168,29 +257,46 @@ jobs:
                   "verificationResult": "pending"
               }, handle, indent=2)
           PY
+
+      # Upload artifact
       - name: Upload immutable versioned artifact
         env:
           RELEASES_BUCKET: ${{ vars.RELEASES_BUCKET }}
-        run: aws s3 cp dist/ "s3://${RELEASES_BUCKET}/releases/v$(cat VERSION)/${GITHUB_SHA}/" --recursive
+        run: |
+          aws s3 cp dist/ \
+            "s3://${RELEASES_BUCKET}/releases/v$(cat VERSION)/${GITHUB_SHA}/" \
+            --recursive
+
+      # Deploy to EC2
       - name: Deploy via approved Systems Manager
         id: deploy
         env:
           RELEASES_BUCKET: ${{ vars.RELEASES_BUCKET }}
           EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
         run: |
-          bash scripts/deploy.sh "dist/servicedesk-pro-$(cat VERSION).zip" "$RELEASES_BUCKET" "$EC2_INSTANCE_ID"
+          bash scripts/deploy.sh \
+            "dist/servicedesk-pro-$(cat VERSION).zip" \
+            "$RELEASES_BUCKET" \
+            "$EC2_INSTANCE_ID"
+
           echo "deployed_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      # HTTP verification
       - name: HTTP smoke verification
         id: http-smoke
         env:
           WEBSITE_URL: ${{ vars.WEBSITE_URL }}
         run: bash scripts/smoke-test.sh "$WEBSITE_URL"
+
+      # Browser verification
       - name: Browser ticket workflow verification
         id: browser-smoke
         env:
           BASE_URL: ${{ vars.WEBSITE_URL }}
         run: npm run test:deployment
         working-directory: testing
+
+      # Record result
       - name: Record verification outcome
         if: always() && steps.aws-auth.outcome == 'success'
         env:
@@ -203,14 +309,26 @@ jobs:
           import json, os
           from datetime import datetime, timezone
           from pathlib import Path
+
           path = Path("dist/release-manifest.json")
           manifest = json.loads(path.read_text(encoding="utf-8"))
-          passed = all(os.environ.get(key) == "success" for key in ("DEPLOY_OUTCOME", "HTTP_OUTCOME", "BROWSER_OUTCOME"))
+
+          passed = all(
+              os.environ.get(key) == "success"
+              for key in ("DEPLOY_OUTCOME", "HTTP_OUTCOME", "BROWSER_OUTCOME")
+          )
+
           manifest["verificationResult"] = "passed" if passed else "failed"
-          manifest["deploymentTimestamp"] = os.environ.get("DEPLOYED_AT") or manifest.get("deploymentTimestamp")
+          manifest["deploymentTimestamp"] = (
+              os.environ.get("DEPLOYED_AT")
+              or manifest.get("deploymentTimestamp")
+          )
           manifest["verificationRecordedAt"] = datetime.now(timezone.utc).isoformat()
+
           path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
           PY
+
+      # Archive evidence
       - name: Archive sanitized evidence
         if: always() && steps.aws-auth.outcome == 'success'
         env:
@@ -219,7 +337,19 @@ jobs:
         run: |
           VERSION=$(cat VERSION)
           PREFIX="v${VERSION}/${GITHUB_SHA}"
-          aws s3 cp dist/release-manifest.json "s3://${EVIDENCE_BUCKET}/${PREFIX}/release-manifest.json"
-          if [[ -d testing/test-results ]]; then aws s3 cp testing/test-results/ "s3://${EVIDENCE_BUCKET}/${PREFIX}/test-results/" --recursive; fi
-          if [[ -d testing/playwright-report ]]; then aws s3 cp testing/playwright-report/ "s3://${EVIDENCE_BUCKET}/${PREFIX}/playwright-report/" --recursive; fi
-          aws s3 cp dist/release-manifest.json "s3://${RELEASES_BUCKET}/releases/v${VERSION}/${GITHUB_SHA}/release-manifest.json"
+
+          aws s3 cp dist/release-manifest.json \
+            "s3://${EVIDENCE_BUCKET}/${PREFIX}/release-manifest.json"
+
+          if [[ -d testing/test-results ]]; then
+            aws s3 cp testing/test-results/ \
+              "s3://${EVIDENCE_BUCKET}/${PREFIX}/test-results/" --recursive
+          fi
+
+          if [[ -d testing/playwright-report ]]; then
+            aws s3 cp testing/playwright-report/ \
+              "s3://${EVIDENCE_BUCKET}/${PREFIX}/playwright-report/" --recursive
+          fi
+
+          aws s3 cp dist/release-manifest.json \
+            "s3://${RELEASES_BUCKET}/releases/v${VERSION}/${GITHUB_SHA}/release-manifest.json"
