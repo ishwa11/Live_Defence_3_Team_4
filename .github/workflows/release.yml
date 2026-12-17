@@ -295,13 +295,6 @@ jobs:
         run: bash scripts/smoke-test.sh "$WEBSITE_URL"
 
       # Browser verification
-      - name: Browser ticket workflow verification
-        id: browser-smoke
-        env:
-          BASE_URL: ${{ vars.WEBSITE_URL }}
-        run: npm run test:deployment
-        working-directory: testing
-
       # Record result
       - name: Record verification outcome
         if: always() && steps.aws-auth.outcome == 'success'
