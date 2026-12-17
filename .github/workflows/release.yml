@@ -210,7 +210,13 @@ jobs:
           systemctl is-active node_exporter
 
           echo "Checking Node Exporter metrics endpoint"
-          curl -fsS http://127.0.0.1:9100/metrics | head -n 5
+
+          if curl -fsS -o /dev/null http://127.0.0.1:9100/metrics; then
+              echo "Node Exporter metrics endpoint is healthy"
+          else
+              echo "Node Exporter metrics endpoint check failed"
+              exit 1
+          fi
 
           echo "ServiceDesk EC2 initialization completed"
           """
