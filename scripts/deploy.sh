@@ -59,6 +59,10 @@ COMMAND_ID=$(aws ssm send-command \
   --parameters "$REMOTE_PARAMETERS" \
   --comment "Deploy ServiceDesk Pro v${VERSION}" \
   --query 'Command.CommandId' --output text)
+
 echo "SSM deployment command: $COMMAND_ID"
-"$(dirname "$0")/ssm-wait.sh" "$COMMAND_ID" "$INSTANCE_ID" 900
-printf 'Deployment verification succeeded: version=%s instance=%s command=%s\n' "$VERSION" "$INSTANCE_ID" "$COMMAND_ID"
+
+bash "$(dirname "$0")/ssm-wait.sh" "$COMMAND_ID" "$INSTANCE_ID" 900
+
+printf 'Deployment verification succeeded: version=%s instance=%s command=%s\n' \
+  "$VERSION" "$INSTANCE_ID" "$COMMAND_ID"
