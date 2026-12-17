@@ -65,35 +65,87 @@ jobs:
 
 
 
+
       - name: Initialize EC2 Web Server
         env:
           EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
         run: |
+          python3 - <<'PY'
+          import json
+
+          script = r"""#!/bin/bash
+          set -Eeuo pipefail
+
+          BASE="/var/www/servicedesk"
+
+          echo "Installing Nginx and required packages"
+          dnf install -y nginx awscli unzip
+
+          mkdir -p "$BASE/releases/bootstrap"
+
+          if [[ -d "$BASE/current" && ! -L "$BASE/current" ]]; then
+              if find "$BASE/current" -mindepth 1 -maxdepth 1 -print -quit | grep -q .; then
+                  echo "ERROR: current directory is not empty" >&2
+                  exit 1
+              fi
+              rmdir "$BASE/current"
+          fi
+
+          if [[ ! -e "$BASE/current" && ! -L "$BASE/current" ]]; then
+              ln -s "$BASE/releases/bootstrap" "$BASE/current"
+          fi
+
+          cat > /etc/nginx/conf.d/servicedesk.conf <<'NGINX'
+          log_format servicedesk_json escape=json '{"time":"$time_iso8601","request_method":"$request_method","uri":"$uri","status":$status,"request_time":$request_time,"body_bytes_sent":$body_bytes_sent,"request_id":"$request_id"}';
+
+          server {
+              listen 80 default_server;
+              listen [::]:80 default_server;
+              server_name _;
+
+              root /var/www/servicedesk/current;
+              index index.html;
+
+              location / {
+                  try_files $uri $uri/ /index.html;
+              }
+
+              access_log /var/log/nginx/servicedesk-access.log servicedesk_json;
+              error_log /var/log/nginx/servicedesk-error.log warn;
+          }
+          NGINX
+
+          echo "Validating Nginx configuration"
+          nginx -t
+
+          systemctl enable --now nginx
+          systemctl is-active nginx
+
+          systemctl enable --now amazon-ssm-agent
+          systemctl is-active amazon-ssm-agent
+
+          curl --version
+
+          echo "ServiceDesk EC2 initialization completed"
+          """
+
+          with open("/tmp/ssm-parameters.json", "w") as f:
+              json.dump({"commands": [script]}, f)
+
+          PY
+
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids "$EC2_INSTANCE_ID" \
             --document-name "AWS-RunShellScript" \
-            --parameters 'commands=[
-              "set -e",
-              "dnf install -y nginx awscli unzip",
-              "BASE=/var/www/servicedesk",
-              "mkdir -p $BASE/releases/bootstrap",
-              "if [ -d $BASE/current ] && [ ! -L $BASE/current ]; then if find $BASE/current -mindepth 1 -maxdepth 1 -print -quit | grep -q .; then echo ERROR: current directory is not empty; exit 1; fi; rmdir $BASE/current; fi",
-              "if [ ! -e $BASE/current ] && [ ! -L $BASE/current ]; then ln -s $BASE/releases/bootstrap $BASE/current; fi",
-              "cat > /etc/nginx/conf.d/servicedesk.conf <<'NGINX'\nlog_format servicedesk_json escape=json '{\"time\":\"$time_iso8601\",\"request_method\":\"$request_method\",\"uri\":\"$uri\",\"status\":$status,\"request_time\":$request_time,\"body_bytes_sent\":$body_bytes_sent,\"request_id\":\"$request_id\"}';\nserver {\n    listen 80 default_server;\n    listen [::]:80 default_server;\n    server_name _;\n    root /var/www/servicedesk/current;\n    index index.html;\n    location / {\n        try_files $uri $uri/ /index.html;\n    }\n    access_log /var/log/nginx/servicedesk-access.log servicedesk_json;\n    error_log /var/log/nginx/servicedesk-error.log warn;\n}\nNGINX",
-              "nginx -t",
-              "systemctl enable --now nginx",
-              "systemctl is-active nginx",
-              "systemctl enable --now amazon-ssm-agent",
-              "systemctl is-active amazon-ssm-agent",
-              "curl --version",
-              "echo ServiceDesk EC2 initialization completed"
-            ]' \
+            --parameters file:///tmp/ssm-parameters.json \
             --comment "Initialize ServiceDesk EC2 web server" \
             --query 'Command.CommandId' \
             --output text)
 
           echo "Initialization command: $COMMAND_ID"
+
           bash scripts/ssm-wait.sh "$COMMAND_ID" "$EC2_INSTANCE_ID" 900
+
 
       - name: Generate pending release manifest
         run: |
