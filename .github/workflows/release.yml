@@ -64,6 +64,7 @@ jobs:
           bash scripts/preflight.sh "$AWS_ACCOUNT_ID" "$AWS_REGION" "$EC2_INSTANCE_ID"
 
 
+
       - name: Initialize EC2 Web Server
         env:
           EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
@@ -74,14 +75,18 @@ jobs:
             --parameters 'commands=[
               "set -e",
               "dnf install -y nginx awscli unzip",
-              "mkdir -p /var/www/servicedesk/releases/bootstrap",
-              "if [ -d /var/www/servicedesk/current ] && [ ! -L /var/www/servicedesk/current ]; then echo ERROR: current is a directory; exit 1; fi",
-              "if [ ! -e /var/www/servicedesk/current ] && [ ! -L /var/www/servicedesk/current ]; then ln -s /var/www/servicedesk/releases/bootstrap /var/www/servicedesk/current; fi",
-              "test -f /etc/nginx/conf.d/servicedesk.conf",
+              "BASE=/var/www/servicedesk",
+              "mkdir -p $BASE/releases/bootstrap",
+              "if [ -d $BASE/current ] && [ ! -L $BASE/current ]; then if find $BASE/current -mindepth 1 -maxdepth 1 -print -quit | grep -q .; then echo ERROR: current directory is not empty; exit 1; fi; rmdir $BASE/current; fi",
+              "if [ ! -e $BASE/current ] && [ ! -L $BASE/current ]; then ln -s $BASE/releases/bootstrap $BASE/current; fi",
+              "cat > /etc/nginx/conf.d/servicedesk.conf <<'NGINX'\nlog_format servicedesk_json escape=json '{\"time\":\"$time_iso8601\",\"request_method\":\"$request_method\",\"uri\":\"$uri\",\"status\":$status,\"request_time\":$request_time,\"body_bytes_sent\":$body_bytes_sent,\"request_id\":\"$request_id\"}';\nserver {\n    listen 80 default_server;\n    listen [::]:80 default_server;\n    server_name _;\n    root /var/www/servicedesk/current;\n    index index.html;\n    location / {\n        try_files $uri $uri/ /index.html;\n    }\n    access_log /var/log/nginx/servicedesk-access.log servicedesk_json;\n    error_log /var/log/nginx/servicedesk-error.log warn;\n}\nNGINX",
               "nginx -t",
               "systemctl enable --now nginx",
               "systemctl is-active nginx",
-              "curl --version"
+              "systemctl enable --now amazon-ssm-agent",
+              "systemctl is-active amazon-ssm-agent",
+              "curl --version",
+              "echo ServiceDesk EC2 initialization completed"
             ]' \
             --comment "Initialize ServiceDesk EC2 web server" \
             --query 'Command.CommandId' \
