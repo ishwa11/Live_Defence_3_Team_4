@@ -63,6 +63,7 @@ jobs:
           test -n "$EVIDENCE_BUCKET" && test -n "$EC2_INSTANCE_ID" && test -n "$WEBSITE_URL"
           bash scripts/preflight.sh "$AWS_ACCOUNT_ID" "$AWS_REGION" "$EC2_INSTANCE_ID"
 
+
       - name: Initialize EC2 Web Server
         env:
           EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
@@ -72,21 +73,21 @@ jobs:
             --document-name "AWS-RunShellScript" \
             --parameters 'commands=[
               "set -e",
-              "dnf install -y nginx awscli unzip curl",
+              "dnf install -y nginx awscli unzip",
               "mkdir -p /var/www/servicedesk/releases/bootstrap",
               "if [ -d /var/www/servicedesk/current ] && [ ! -L /var/www/servicedesk/current ]; then echo ERROR: current is a directory; exit 1; fi",
               "if [ ! -e /var/www/servicedesk/current ] && [ ! -L /var/www/servicedesk/current ]; then ln -s /var/www/servicedesk/releases/bootstrap /var/www/servicedesk/current; fi",
               "test -f /etc/nginx/conf.d/servicedesk.conf",
               "nginx -t",
               "systemctl enable --now nginx",
-              "systemctl is-active nginx"
+              "systemctl is-active nginx",
+              "curl --version"
             ]' \
             --comment "Initialize ServiceDesk EC2 web server" \
             --query 'Command.CommandId' \
             --output text)
 
           echo "Initialization command: $COMMAND_ID"
-
           bash scripts/ssm-wait.sh "$COMMAND_ID" "$EC2_INSTANCE_ID" 900
 
       - name: Generate pending release manifest
